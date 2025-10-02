@@ -1,0 +1,136 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <queue>
+#include <map>
+#include <limits>
+#include <algorithm>
+#include <functional> // Untuk std::greater
+
+// Struktur untuk merepresentasikan node di priority queue
+struct Node {
+    char id;
+    int f_score;
+    int g_score;
+
+    // Operator > diperlukan untuk min-heap di std::priority_queue
+    bool operator>(const Node& other) const {
+        // Jika f_score sama, prioritaskan g_score yang lebih kecil
+        if (f_score == other.f_score) {
+            return g_score > other.g_score;
+        }
+        return f_score > other.f_score;
+    }
+};
+
+void a_star_search(
+    const std::map<char, std::vector<std::pair<char, int>>>& graph,
+    const std::map<char, int>& heuristics,
+    char start_node,
+    char goal_node)
+{
+    // Priority queue (min-heap) untuk menyimpan node yang akan dikunjungi
+    std::priority_queue<Node, std::vector<Node>, std::greater<Node>> open_list;
+    
+    // Map untuk melacak jalur
+    std::map<char, char> came_from;
+    
+    // Map untuk menyimpan biaya (g_score) dari awal
+    std::map<char, int> g_score;
+    for (auto const& [key, val] : heuristics) {
+        g_score[key] = std::numeric_limits<int>::max();
+    }
+    g_score[start_node] = 0;
+
+    // Map untuk menyimpan f_score
+    std::map<char, int> f_score;
+    for (auto const& [key, val] : heuristics) {
+        f_score[key] = std::numeric_limits<int>::max();
+    }
+    f_score[start_node] = heuristics.at(start_node);
+
+    // Masukkan node awal ke priority queue
+    open_list.push({start_node, f_score[start_node], 0});
+
+    // Vektor untuk melacak urutan node yang dieksplorasi
+    std::vector<char> explored_nodes;
+
+    while (!open_list.empty()) {
+        // Dapatkan node dengan f_score terendah
+        Node current = open_list.top();
+        open_list.pop();
+
+        explored_nodes.push_back(current.id);
+
+        // Jika tujuan tercapai, rekonstruksi dan tampilkan jalur
+        if (current.id == goal_node) {
+            std::cout << "--- Hasil Pencarian A* (C++) ---" << std::endl;
+            std::cout << "Node yang Dieksplorasi: ";
+            for (size_t i = 0; i < explored_nodes.size(); ++i) {
+                std::cout << explored_nodes[i] << (i == explored_nodes.size() - 1 ? "" : ", ");
+            }
+            std::cout << std::endl;
+
+            std::vector<char> path;
+            char temp = goal_node;
+            while (came_from.count(temp)) {
+                path.push_back(temp);
+                temp = came_from[temp];
+            }
+            path.push_back(start_node);
+            std::reverse(path.begin(), path.end());
+
+            std::cout << "Jalur Terpendek Ditemukan: ";
+            for (size_t i = 0; i < path.size(); ++i) {
+                std::cout << path[i] << (i == path.size() - 1 ? "" : " -> ");
+            }
+            std::cout << std::endl;
+            std::cout << "Total Biaya: " << f_score[goal_node] << std::endl;
+            return;
+        }
+
+        // Iterasi melalui tetangga dari node saat ini
+        if (graph.count(current.id)) {
+            for (const auto& edge : graph.at(current.id)) {
+                char neighbor = edge.first;
+                int weight = edge.second;
+
+                int tentative_g_score = g_score[current.id] + weight;
+
+                if (tentative_g_score < g_score[neighbor]) {
+                    came_from[neighbor] = current.id;
+                    g_score[neighbor] = tentative_g_score;
+                    f_score[neighbor] = tentative_g_score + heuristics.at(neighbor);
+                    open_list.push({neighbor, f_score[neighbor], g_score[neighbor]});
+                }
+            }
+        }
+    }
+
+    std::cout << "Tidak ada jalur yang ditemukan." << std::endl;
+}
+
+int main() {
+    // --- Definisi Graf berdasarkan Gambar ---
+    std::map<char, std::vector<std::pair<char, int>>> graph = {
+        {'S', {{'A', 1}, {'D', 2}}}, // Biaya S->A diasumsikan 1
+        {'D', {{'B', 1}, {'E', 4}}},
+        {'B', {{'C', 2}, {'E', 1}}},
+        {'E', {{'G', 3}}}
+    };
+
+    // Nilai heuristik (h) untuk setiap node
+    std::map<char, int> heuristics = {
+        {'S', 7}, {'A', 9}, {'D', 5}, {'B', 4},
+        {'E', 3}, {'C', 2}, {'G', 0}
+    };
+    
+    // Node awal dan tujuan
+    char start_node = 'S';
+    char goal_node = 'G';
+
+    // Jalankan algoritma A*
+    a_star_search(graph, heuristics, start_node, goal_node);
+
+    return 0;
+}
